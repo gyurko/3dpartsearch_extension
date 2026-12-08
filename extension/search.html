@@ -11,13 +11,20 @@
 <header>
   <div class="row">
     <h1>Part<span>Search</span></h1>
-    <input id="q" placeholder="Search Printables, MakerWorld, Thingiverse, Thangs, GrabCAD…" autofocus>
+    <input id="q" placeholder="Describe the part — e.g. “something to hold my phone on bike handlebars”" autofocus>
     <button class="primary" id="go">Search</button>
+    <label class="tog" title="Expand synonyms, ignore filler words, rank by meaning"><input type="checkbox" id="smart" checked> Smart</label>
+    <select id="sort" title="Result order">
+      <option value="relevance">Best match</option>
+      <option value="interleave">By site</option>
+      <option value="downloads">Most popular</option>
+    </select>
     <button id="openLocal" title="Preview a local STL / 3MF / OBJ">Open file…</button>
     <button id="settingsBtn" title="API keys">⚙ Settings</button>
     <input type="file" id="localFile" accept=".stl,.3mf,.obj" hidden>
   </div>
   <div class="row chips" id="chips"></div>
+  <div class="links" id="searched"></div>
   <div class="links" id="links"></div>
 </header>
 <main>
@@ -52,6 +59,9 @@
     <label>MyMiniFactory API key <span class="set" id="s_mm"></span></label>
     <input name="mmf_api_key" type="password" autocomplete="off">
     <div class="hint"><a href="https://www.myminifactory.com/settings/developer" target="_blank">myminifactory.com/settings/developer</a></div>
+    <label>Anthropic API key (optional, AI query rewrite) <span class="set" id="s_ai"></span></label>
+    <input name="anthropic_api_key" type="password" autocomplete="off">
+    <div class="hint">Lets Claude turn a plain description into better searches (Claude Haiku, a fraction of a cent per search). Key from <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a>. Smart search works without it.</div>
     <div class="row" style="justify-content:flex-end;margin-top:16px">
       <button value="cancel" formnovalidate>Cancel</button>
       <button class="primary" value="save">Save</button>

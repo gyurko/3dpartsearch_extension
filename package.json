@@ -2,11 +2,13 @@
   "name": "partsearch",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "3D model meta-search: Chrome extension + local Python server",
   "scripts": {
     "build": "esbuild viewer/viewer-src.js --bundle --minify --format=iife --legal-comments=eof --outfile=extension/viewer.js",
     "zip": "cd extension && zip -r ../partsearch-extension.zip . -x '.*'",
-    "test": "python3 tests/test_extension.py"
+    "test": "node tests/test_smart.mjs && python3 tests/test_extension.py",
+    "test:unit": "node tests/test_smart.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.24.0",

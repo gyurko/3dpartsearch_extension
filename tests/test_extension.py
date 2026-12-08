@@ -27,7 +27,10 @@ def printables(route):
     body=json.loads(route.request.post_data)
     q=body["query"]
     if "searchPrints2" in q:
-        items=[{"id":1000+i,"name":f"Pi 5 case v{i}","slug":f"pi-5-case-v{i}","likesCount":100*i,"downloadCount":900*i,"image":{"filePath":f"media/{i}.jpg"},"user":{"publicUsername":"prusaman"}} for i in range(6)]
+        qv=body["variables"]["q"].lower()
+        names=([f"Pi 5 case v{i}" for i in range(6)] if "pi" in qv else
+               ["Calibration cube", "Bicycle Phone Mount quick release", "Desk phone stand", "Handlebar phone holder", "Bike light bracket", "Benchy"])
+        items=[{"id":1000+i+(0 if "pi" in qv else 50),"name":names[i],"slug":f"pi-5-case-v{i}","likesCount":100*i,"downloadCount":900*i,"image":{"filePath":f"media/{i}.jpg"},"user":{"publicUsername":"prusaman"}} for i in range(6)]
         return route.fulfill(json={"data":{"result":{"items":items}}})
     if "print(id" in q:
         return route.fulfill(json={"data":{"print":{"id":"1000","images":[{"filePath":f"g/{i}.jpg"} for i in range(4)],"stls":[{"id":"55","name":"case_bottom.stl","fileSize":123456},{"id":"56","name":"lid.stl","fileSize":45678}]}}})
@@ -52,4 +55,22 @@ with sync_playwright() as pw:
     pg.screenshot(path=os.path.join(OUT, "grid.png"))
     pg.click(".card"); pg.wait_for_timeout(1500); pg.screenshot(path=os.path.join(OUT, "modal.png"))
     pg.click("#files button"); pg.wait_for_timeout(2000); pg.screenshot(path=os.path.join(OUT, "3d.png"))
+    pg.keyboard.press("Escape")
+
+    # Smart search + AI rewrite (mocked Anthropic API)
+    ai_calls = []
+    def anthropic(route):
+        ai_calls.append(json.loads(route.request.post_data))
+        txt = json.dumps({"queries": ["bike phone mount", "handlebar phone holder"],
+                          "synonyms": [["phone holder", "phone mount", "phone cradle"], ["bike", "bicycle"]]})
+        route.fulfill(json={"content": [{"type": "text", "text": txt}]})
+    ctx.route("https://api.anthropic.com/**", anthropic)
+    pg.evaluate("chrome.storage.local.get('cfg').then(r => chrome.storage.local.set({cfg: {...(r.cfg||{}), anthropic_api_key: 'sk-test'}}))")
+    pg.reload(); pg.wait_for_timeout(500)
+    pg.fill("#q", "I need something to hold my phone on my bike handlebars"); pg.press("#q", "Enter")
+    pg.wait_for_timeout(3000)
+    print("searched:", pg.inner_text("#searched"))
+    print("ai calls:", len(ai_calls), ai_calls[0]["model"] if ai_calls else None)
+    print("first titles:", [t.inner_text() for t in pg.query_selector_all(".card .title")[:5]])
+    pg.screenshot(path=os.path.join(OUT, "smart.png"))
     ctx.close()

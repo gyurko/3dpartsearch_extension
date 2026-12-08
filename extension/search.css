@@ -71,3 +71,8 @@ dialog .hint a{color:var(--acc)}
 dialog .set{color:#7ddc8f;font-weight:400;font-size:12px;margin-left:6px}
 @media (max-width:860px){.mbox{grid-template-columns:1fr;grid-template-rows:55% 45%}.side{border-left:0;border-top:1px solid var(--line)}}
 .thumb img.broken{opacity:.15}
+.tog{display:inline-flex;align-items:center;gap:5px;color:var(--dim);font-size:13px;cursor:pointer;user-select:none}
+.tog input{accent-color:var(--acc)}
+select{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:8px;padding:8px 10px;font:inherit}
+#searched .qv{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:0 6px;margin:0 3px 0 0;color:var(--text)}
+#searched .err{color:#ff7a7a}

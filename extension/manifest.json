@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PartSearch — 3D Model Meta-Search",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Search Printables, MakerWorld, Thingiverse, Thangs, GrabCAD, Cults3D and MyMiniFactory at once, with image and 3D previews.",
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
   "action": { "default_title": "PartSearch", "default_icon": { "16": "icons/16.png", "48": "icons/48.png" } },
@@ -23,6 +23,7 @@
     "https://cults3d.com/*",
     "https://*.cults3d.com/*",
     "https://www.myminifactory.com/*",
+    "https://api.anthropic.com/*",
     "https://*.myminifactory.com/*"
   ],
   "content_security_policy": {

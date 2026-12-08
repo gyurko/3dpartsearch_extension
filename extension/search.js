@@ -1,14 +1,15 @@
 import { SITES, EXTRA, runSearch } from "./sites.js";
+import { analyze, variants, score, aiRewrite } from "./smart.js";
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmtN = n => n == null ? "" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n);
 const fmtB = n => !n ? "" : n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB";
 const MODEL_EXT = /\.(stl|3mf|obj)$/i;
-const CFG_KEYS = ["thingiverse_token", "cults_username", "cults_api_key", "mmf_api_key"];
+const CFG_KEYS = ["thingiverse_token", "cults_username", "cults_api_key", "mmf_api_key", "anthropic_api_key"];
 
-let cfg = {}, enabled = {};
-let state = { q: "", gen: 0, per: {} };
+let cfg = {}, enabled = {}, prefs = { smart: true, sort: "relevance" };
+let state = { q: "", gen: 0, per: {}, queries: [], analysis: null };
 
 const getCfg = async () => (await chrome.storage.local.get("cfg")).cfg || {};
 const configured = s => (s.needs || []).every(k => cfg[k]);
@@ -31,6 +32,10 @@ async function init() {
   cfg = await getCfg();
   enabled = (await chrome.storage.local.get("enabled")).enabled || {};
   SITES.forEach(s => { if (!(s.key in enabled)) enabled[s.key] = true; });
+  prefs = { ...prefs, ...((await chrome.storage.local.get("prefs")).prefs || {}) };
+  $("#smart").checked = prefs.smart; $("#sort").value = prefs.sort;
+  $("#smart").onchange = () => { prefs.smart = $("#smart").checked; chrome.storage.local.set({ prefs }); if (state.q) search(); };
+  $("#sort").onchange = () => { prefs.sort = $("#sort").value; chrome.storage.local.set({ prefs }); renderGrid(); };
   renderChips(); renderLinks();
   const q0 = new URLSearchParams(location.search).get("q");
   if (q0) { $("#q").value = q0; search(); }
@@ -62,36 +67,80 @@ function renderLinks() {
     `<a href="${esc(l.web.replace("{q}", q))}" target="_blank" rel="noopener">${esc(l.name)}</a>`).join("");
 }
 
-function search() {
+async function search() {
   const q = $("#q").value.trim();
   if (!q) return;
-  state = { q, gen: state.gen + 1, per: {} };
+  const gen = state.gen + 1;
+  const queries = prefs.smart ? variants(q) : [q];
+  state = { q, gen, per: {}, queries, analysis: analyze(q) };
   history.replaceState(null, "", "?q=" + encodeURIComponent(q));
   document.title = q + " — PartSearch";
-  renderLinks();
+  renderLinks(); renderSearched();
   $("#grid").innerHTML = "";
-  SITES.filter(s => enabled[s.key]).forEach(s => runSite(s.key, 0, state.gen));
+  SITES.filter(s => enabled[s.key]).forEach(s => runSite(s.key, 0, gen, queries));
   renderChips();
+  // Optional: let Claude rewrite the description into better searches; extra queries are added as they arrive.
+  if (prefs.smart && cfg.anthropic_api_key) {
+    state.ai = "pending"; renderSearched();
+    try {
+      const ai = await aiRewrite(q, cfg.anthropic_api_key);
+      if (gen !== state.gen || !ai) return;
+      state.analysis = analyze(q, ai.synonyms);
+      const extra = ai.queries.filter(x => !state.queries.some(y => y.toLowerCase() === x.toLowerCase())).slice(0, 2);
+      state.queries.push(...extra); state.ai = "ok";
+      if (extra.length) SITES.filter(s => enabled[s.key]).forEach(s => runSite(s.key, 0, gen, extra));
+    } catch (e) {
+      if (gen === state.gen) state.ai = "AI rewrite failed: " + (e.message || e);
+    }
+    if (gen === state.gen) { renderSearched(); renderGrid(); }
+  }
 }
 
-async function runSite(key, page, gen) {
-  const p = state.per[key] || (state.per[key] = { results: [], page: 0 });
-  p.status = "loading"; renderChips();
-  const r = await runSearch(siteOf(key), state.q, page, cfg);
+function renderSearched() {
+  const el = $("#searched");
+  if (!state.q || !prefs.smart) { el.textContent = ""; return; }
+  const ai = state.ai === "pending" ? ' <span class="spin"></span> asking Claude…'
+    : state.ai && state.ai !== "ok" ? ` <span class="err">(${esc(state.ai)})</span>` : state.ai === "ok" ? " ✦" : "";
+  el.innerHTML = "Searched: " + state.queries.map(x => `<span class="qv">${esc(x)}</span>`).join(" ") + ai;
+}
+
+// Runs one or more query strings against a site and merges into that site's result list.
+async function runSite(key, page, gen, queries = state.queries) {
+  const p = state.per[key] || (state.per[key] = { results: [], page: 0, inflight: 0, more: false, errors: [] });
+  p.inflight++; p.status = "loading"; renderChips();
+  const rs = await Promise.all(queries.map(q => runSearch(siteOf(key), q, page, cfg)));
   if (gen !== state.gen) return;
-  p.web = r.web; p.error = r.error || null; p.needs_config = !!r.needs_config;
-  const seen = new Set(p.results.map(x => x.url));
-  p.results.push(...r.results.filter(x => !seen.has(x.url)));
-  p.page = page; p.more = !!r.more && !r.error;
-  p.status = "done";
+  const seen = new Map(p.results.map(x => [x.url, x]));
+  rs.forEach((r, vi) => {
+    p.web = p.web || r.web;
+    if (r.error) { p.errors.push(r.error); p.needs_config = p.needs_config || !!r.needs_config; return; }
+    r.results.forEach((x, rank) => {
+      const old = seen.get(x.url);
+      if (old) { old.rank = Math.min(old.rank, rank); return; }
+      x.rank = rank; x.order = p.results.length; p.results.push(x); seen.set(x.url, x);
+    });
+    if (r.more) p.more = true;
+  });
+  p.page = Math.max(p.page, page);
+  // Only report an error if nothing worked for this site.
+  p.error = p.results.length ? null : (p.errors[0] || null);
+  if (p.error) p.more = false;
+  if (--p.inflight === 0) p.status = "done";
   renderChips(); renderGrid();
 }
 
 function merged() {
   const lists = SITES.filter(s => enabled[s.key] && state.per[s.key]).map(s => state.per[s.key].results);
-  const out = [], max = Math.max(0, ...lists.map(l => l.length));
-  for (let i = 0; i < max; i++) for (const l of lists) if (l[i]) out.push(l[i]);
-  return out;
+  if (prefs.sort === "interleave" || (!prefs.smart && prefs.sort === "relevance")) {
+    // round-robin by each site's own order
+    const out = [], max = Math.max(0, ...lists.map(l => l.length));
+    for (let i = 0; i < max; i++) for (const l of lists) if (l[i]) out.push(l[i]);
+    return out;
+  }
+  const all = lists.flat();
+  if (prefs.sort === "downloads") return all.sort((a, b) => ((b.downloads || 0) + 3 * (b.likes || 0)) - ((a.downloads || 0) + 3 * (a.likes || 0)));
+  all.forEach(x => { x._score = score(state.analysis, x, x.rank); });
+  return all.sort((a, b) => b._score - a._score);
 }
 
 function renderGrid() {
@@ -125,7 +174,7 @@ function renderGrid() {
 
 $("#more").onclick = () => SITES.forEach(s => {
   const p = state.per[s.key];
-  if (enabled[s.key] && p?.more) runSite(s.key, p.page + 1, state.gen);
+  if (enabled[s.key] && p?.more) { p.more = false; runSite(s.key, p.page + 1, state.gen); }
 });
 
 // ───────── modal ─────────
@@ -226,6 +275,7 @@ $("#settingsBtn").onclick = async () => {
   $("#s_cu").textContent = cfg.cults_username ? "✓ set" : "";
   $("#s_ck").textContent = cfg.cults_api_key ? "✓ set" : "";
   $("#s_mm").textContent = cfg.mmf_api_key ? "✓ set" : "";
+  $("#s_ai").textContent = cfg.anthropic_api_key ? "✓ set" : "";
   $("#settings").showModal();
 };
 $("#settings").addEventListener("close", async () => {
