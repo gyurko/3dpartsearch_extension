@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PartSearch</title>
+<link rel="icon" href="icons/48.png">
+<link rel="stylesheet" href="search.css">
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>Part<span>Search</span></h1>
+    <input id="q" placeholder="Search Printables, MakerWorld, Thingiverse, Thangs, GrabCAD…" autofocus>
+    <button class="primary" id="go">Search</button>
+    <button id="openLocal" title="Preview a local STL / 3MF / OBJ">Open file…</button>
+    <button id="settingsBtn" title="API keys">⚙ Settings</button>
+    <input type="file" id="localFile" accept=".stl,.3mf,.obj" hidden>
+  </div>
+  <div class="row chips" id="chips"></div>
+  <div class="links" id="links"></div>
+</header>
+<main>
+  <div id="notes"></div>
+  <div id="grid"><div class="empty">Type a search and press Enter. Tip: type <b>3d</b> + space in the address bar to search from anywhere, or right-click selected text.</div></div>
+  <div style="text-align:center"><button id="more">Load more</button></div>
+</main>
+
+<div id="modal">
+  <div class="mbox">
+    <div class="stage">
+      <button class="close" id="mclose">✕</button>
+      <div class="view" id="view"></div>
+      <div class="strip" id="strip"></div>
+    </div>
+    <div class="side" id="side"></div>
+  </div>
+</div>
+
+<dialog id="settings">
+  <form method="dialog" id="sform">
+    <h2 style="margin:0 0 4px;font-size:16px">API keys</h2>
+    <div class="dim">Stored in this browser's extension storage. Leave a field blank to keep the current value.</div>
+    <label>Thingiverse App Token <span class="set" id="s_tv"></span></label>
+    <input name="thingiverse_token" type="password" autocomplete="off">
+    <div class="hint">Free: <a href="https://www.thingiverse.com/apps/create" target="_blank">thingiverse.com/apps/create</a> → Web App → copy the App Token.</div>
+    <label>Cults3D username <span class="set" id="s_cu"></span></label>
+    <input name="cults_username" autocomplete="off">
+    <label>Cults3D API key <span class="set" id="s_ck"></span></label>
+    <input name="cults_api_key" type="password" autocomplete="off">
+    <div class="hint"><a href="https://cults3d.com/en/api/keys" target="_blank">cults3d.com/en/api/keys</a></div>
+    <label>MyMiniFactory API key <span class="set" id="s_mm"></span></label>
+    <input name="mmf_api_key" type="password" autocomplete="off">
+    <div class="hint"><a href="https://www.myminifactory.com/settings/developer" target="_blank">myminifactory.com/settings/developer</a></div>
+    <div class="row" style="justify-content:flex-end;margin-top:16px">
+      <button value="cancel" formnovalidate>Cancel</button>
+      <button class="primary" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="viewer.js"></script>
+<script type="module" src="search.js"></script>
+</body>
+</html>

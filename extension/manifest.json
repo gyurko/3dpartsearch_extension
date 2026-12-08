@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "PartSearch — 3D Model Meta-Search",
+  "version": "1.0.0",
+  "description": "Search Printables, MakerWorld, Thingiverse, Thangs, GrabCAD, Cults3D and MyMiniFactory at once, with image and 3D previews.",
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_title": "PartSearch", "default_icon": { "16": "icons/16.png", "48": "icons/48.png" } },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "omnibox": { "keyword": "3d" },
+  "permissions": ["storage", "contextMenus", "declarativeNetRequestWithHostAccess"],
+  "host_permissions": [
+    "https://*.printables.com/*",
+    "https://makerworld.com/*",
+    "https://*.makerworld.com/*",
+    "https://*.bblmw.com/*",
+    "https://api.thingiverse.com/*",
+    "https://*.thingiverse.com/*",
+    "https://thangs.com/*",
+    "https://*.thangs.com/*",
+    "https://grabcad.com/*",
+    "https://*.grabcad.com/*",
+    "https://*.cloudfront.net/*",
+    "https://cults3d.com/*",
+    "https://*.cults3d.com/*",
+    "https://www.myminifactory.com/*",
+    "https://*.myminifactory.com/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; img-src 'self' https: data: blob:"
+  }
+}

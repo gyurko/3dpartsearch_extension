@@ -1,0 +1,5 @@
+node_modules/
+tests/out/
+partsearch-extension.zip
+local-server/partsearch_config.json
+__pycache__/
